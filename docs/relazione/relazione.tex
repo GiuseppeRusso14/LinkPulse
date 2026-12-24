@@ -1,0 +1,251 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[italian]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+
+\hypersetup{
+  pdftitle={LinkPulse -- Relazione di progetto},
+  pdfauthor={Giuseppe Russo},
+  pdfsubject={Sistemi Cloud -- A.A. 2026/2027},
+  pdfcreator={Giuseppe Russo}
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries LinkPulse}\\[6pt]
+  {\large URL shortener con statistiche dei click,\\ realizzato a microservizi su Kubernetes e AWS}\\[14pt]
+  Relazione di progetto per il corso di Sistemi Cloud -- A.A. 2026/2027\\
+  Corso di Laurea Magistrale in Informatica -- Università degli Studi di Catania\\[10pt]
+  Giuseppe Russo -- matricola 1000003546
+\end{center}
+
+\vspace{6pt}
+\tableofcontents
+\vspace{6pt}
+\hrule
+
+\section{Introduzione}
+
+LinkPulse è un servizio di accorciamento degli indirizzi web (URL shortener) che, oltre a generare link brevi, registra ogni apertura e ne mostra le statistiche.
+
+Il progetto ha lo scopo di applicare gli argomenti del corso a un caso concreto: l'applicazione è suddivisa in microservizi eseguiti in container, viene distribuita prima su un cluster Kubernetes reale in locale e poi su AWS, sostituendo i componenti gestiti in proprio con i servizi gestiti del cloud. Infrastruttura, configurazione e rilasci sono automatizzati.
+
+Il caso d'uso è stato scelto perché, pur essendo semplice da spiegare, presenta esigenze tipiche dei sistemi cloud: un percorso di lettura molto frequente e sensibile alla latenza (il redirect), un percorso di scrittura che può essere reso asincrono (la registrazione del click) e dati che vanno conservati in modo persistente.
+
+\section{Funzionalità}
+
+Un utente registrato può:
+\begin{itemize}
+  \item creare link brevi, con un nome generato automaticamente oppure scelto da lui, ed eventualmente una data di scadenza;
+  \item modificare ed eliminare i propri link;
+  \item consultare per ogni link il numero di click nel tempo, i dispositivi, i browser e la provenienza.
+\end{itemize}
+
+Chiunque apra un link breve viene reindirizzato all'indirizzo originale, senza bisogno di registrazione.
+
+\section{Architettura dell'applicazione}
+
+\subsection{Livelli}
+
+L'applicazione segue un'architettura a tre livelli, riassunta nella tabella~\ref{tab:livelli} e nella figura~\ref{fig:architettura}.
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.85\textwidth}{lL}
+\toprule
+Livello & Componenti \\
+\midrule
+Presentazione & frontend web in React, servito da nginx \\
+Logica applicativa & quattro microservizi in Python Flask \\
+Dati & PostgreSQL, Redis, RabbitMQ \\
+\bottomrule
+\end{tabularx}
+\caption{Livelli dell'applicazione}
+\label{tab:livelli}
+\end{table}
+
+Il traffico esterno entra nel cluster attraverso un Ingress, che instrada le richieste verso il frontend o verso il microservizio competente in base al percorso.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  >=Stealth,
+  box/.style={draw, rounded corners=2pt, minimum width=3.1cm, minimum height=0.75cm, font=\small},
+  svc/.style={box, fill=blue!5},
+  dat/.style={box, fill=orange!8},
+  arr/.style={->, thin, gray!70!black}
+]
+  \node[box] (browser) at (0,0) {Browser};
+  \node[box] (ingress) at (3.7,0) {Ingress};
+
+  \node[svc] (front) at (7.6, 2.0) {frontend};
+  \node[svc] (auth)  at (7.6, 1.0) {auth-service};
+  \node[svc] (links) at (7.6, 0.0) {links-service};
+  \node[svc] (redir) at (7.6,-1.0) {redirect-service};
+  \node[svc] (anal)  at (7.6,-2.0) {analytics-service};
+
+  \node[dat] (pg)    at (11.7, 1.0) {PostgreSQL};
+  \node[dat] (redis) at (11.7,-0.5) {Redis};
+  \node[dat] (mq)    at (11.7,-2.0) {RabbitMQ};
+
+  \draw[arr] (browser) -- (ingress);
+  \foreach \s in {front,auth,links,redir,anal} \draw[arr] (ingress.east) -- (\s.west);
+
+  \draw[arr] (auth.east)  -- (pg.west);
+  \draw[arr] (links.east) -- (pg.west);
+  \draw[arr] (links.east) -- (redis.west);
+  \draw[arr] (redir.east) -- (redis.west);
+  \draw[arr] (redir.east) -- (mq.west);
+  \draw[arr] (mq.south) |- ++(0,-0.55) -| (anal.south);
+  \draw[arr] (anal.east)  -- (pg.west);
+
+  \node[font=\scriptsize, gray!70!black] at (9.65,-2.75) {eventi di click};
+\end{tikzpicture}
+\caption{Componenti dell'applicazione e loro collegamenti}
+\label{fig:architettura}
+\end{figure}
+
+\subsection{Microservizi}
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{lL}
+\toprule
+Servizio & Compito \\
+\midrule
+auth-service & registrazione e login degli utenti, rilascio del token JWT \\
+links-service & creazione, modifica ed eliminazione dei link \\
+redirect-service & risoluzione del link breve, redirect verso l'indirizzo originale, segnalazione del click \\
+analytics-service & elaborazione dei click ricevuti dalla coda e calcolo delle statistiche \\
+\bottomrule
+\end{tabularx}
+\caption{Microservizi}
+\end{table}
+
+La suddivisione segue le responsabilità del dominio. In particolare il redirect è separato dalla gestione dei link perché ha un carico molto diverso: riceve una richiesta per ogni click, mentre la gestione dei link viene usata solo dagli utenti registrati. Tenendoli separati, il redirect può essere replicato e scalato in modo indipendente.
+
+L'autenticazione usa token JWT firmati: auth-service rilascia il token al login e gli altri servizi lo verificano senza dover interrogare auth-service a ogni richiesta.
+
+\subsection{Dati}
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.85\textwidth}{lL}
+\toprule
+Componente & Ruolo \\
+\midrule
+PostgreSQL & database principale: utenti, link e click \\
+Redis & cache degli indirizzi più richiesti \\
+RabbitMQ & coda degli eventi di click \\
+\bottomrule
+\end{tabularx}
+\caption{Componenti dei dati}
+\end{table}
+
+Ogni servizio usa un proprio schema all'interno della stessa istanza PostgreSQL e non accede alle tabelle degli altri. Si mantiene così la separazione dei dati tra servizi senza dover gestire più istanze del database.
+
+Redis è usato con la strategia cache-aside: redirect-service cerca prima l'indirizzo in cache e, solo in caso di mancanza, lo chiede a links-service e lo salva in cache con una scadenza. Quando un link viene modificato o eliminato, links-service aggiorna la cache in modo che non restituisca indirizzi non più validi.
+
+\subsection{Gestione di un click}
+
+\begin{enumerate}
+  \item Il browser apre il link breve e la richiesta arriva a redirect-service.
+  \item redirect-service cerca l'indirizzo originale in Redis; se non lo trova, lo chiede a links-service e lo salva in cache.
+  \item redirect-service pubblica un evento di click su RabbitMQ.
+  \item redirect-service risponde con un redirect HTTP 302 verso l'indirizzo originale.
+  \item In modo asincrono, analytics-service legge l'evento dalla coda, salva il click in PostgreSQL e conferma il messaggio.
+\end{enumerate}
+
+L'utente riceve il redirect senza attendere il salvataggio del click. Se analytics-service è momentaneamente lento o non disponibile, gli eventi restano in coda e vengono elaborati in seguito, senza perdite e senza rallentare il redirect.
+
+Si usa il codice 302 (redirect temporaneo) invece del 301 (permanente) perché il 301 può essere memorizzato dal browser: le aperture successive non passerebbero più dal servizio e non verrebbero contate.
+
+\section{Ambienti di esecuzione}
+
+\subsection{Ambiente locale}
+
+In locale l'applicazione viene eseguita su un cluster Kubernetes reale, composto da tre macchine virtuali Ubuntu create con Multipass.
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{0.85\textwidth}{lL}
+\toprule
+Macchina & Ruolo \\
+\midrule
+lp-master & control plane (API server, etcd, scheduler, controller manager) \\
+lp-worker-1 & nodo worker \\
+lp-worker-2 & nodo worker \\
+\bottomrule
+\end{tabularx}
+\caption{Macchine del cluster locale}
+\end{table}
+
+Il cluster è installato con kubeadm e usa Flannel per la rete dei pod. PostgreSQL, Redis e RabbitMQ sono eseguiti nel cluster con volumi persistenti.
+
+\subsection{Ambiente AWS}
+
+Su AWS l'applicazione viene distribuita nella regione us-east-1, su due zone di disponibilità. La rete è una VPC (\code{10.0.0.0/16}) suddivisa in tre livelli di subnet, uno per zona.
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{llL}
+\toprule
+Subnet & us-east-1a \;/\; us-east-1b & Contenuto \\
+\midrule
+pubblica & \code{10.0.0.0/24} \;/\; \code{10.0.1.0/24} & Load Balancer, NAT Gateway \\
+privata & \code{10.0.10.0/24} \;/\; \code{10.0.11.0/24} & nodi del cluster EKS \\
+dati & \code{10.0.20.0/24} \;/\; \code{10.0.21.0/24} & RDS, ElastiCache, Amazon MQ \\
+\bottomrule
+\end{tabularx}
+\caption{Subnet della VPC}
+\end{table}
+
+Solo il Load Balancer è raggiungibile da internet. I nodi del cluster accedono all'esterno attraverso il NAT Gateway, mentre i servizi dei dati sono raggiungibili solo dall'interno della VPC.
+
+\subsection{Corrispondenza tra i due ambienti}
+
+\begin{table}[h]
+\centering
+\begin{tabularx}{\textwidth}{lLL}
+\toprule
+Componente & Locale & AWS \\
+\midrule
+Kubernetes & cluster kubeadm su 3 VM Multipass & Amazon EKS \\
+PostgreSQL & container nel cluster & Amazon RDS \\
+Redis & container nel cluster & Amazon ElastiCache \\
+RabbitMQ & container nel cluster & Amazon MQ \\
+Immagini & GitHub Container Registry & Amazon ECR \\
+Monitoraggio & metrics-server & CloudWatch e SNS \\
+CI/CD & Jenkins nel cluster & GitHub Actions \\
+\bottomrule
+\end{tabularx}
+\caption{Componenti nei due ambienti}
+\end{table}
+
+Il codice dei servizi è lo stesso nei due ambienti: cambiano solo gli indirizzi di database, cache e coda, che i servizi leggono dalla configurazione.
+
+\section{Automazione}
+
+L'infrastruttura è descritta come codice. Terraform crea le risorse: in locale le macchine virtuali, su AWS la rete, il cluster EKS, i servizi dei dati e gli allarmi, con lo stato salvato su S3. Ansible configura le macchine, installa Kubernetes e distribuisce l'applicazione.
+
+Per l'integrazione e il rilascio continui si usano due strumenti diversi nei due ambienti. In locale la pipeline è eseguita da Jenkins, installato nel cluster: poiché il cluster non è raggiungibile da internet, Jenkins controlla periodicamente il repository e, a ogni modifica, esegue i test, costruisce le immagini e aggiorna il cluster. Su AWS lo stesso compito è svolto da GitHub Actions. Il confronto tra una pipeline gestita in proprio e un servizio gestito riprende quello fatto per i dati, dove i componenti eseguiti nel cluster locale sono sostituiti dai servizi gestiti di AWS.
+
+\end{document}
