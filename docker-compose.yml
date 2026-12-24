@@ -107,5 +107,52 @@ services:
       redis:
         condition: service_healthy
 
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # RabbitMQ salva i dati in una cartella con il nome dell'host: deve restare lo stesso.
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: linkpulse
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?manca nel file .env}
+    ports:
+      - "127.0.0.1:15672:15672" # interfaccia web di amministrazione
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+      start_interval: 2s
+
+  # Non riceve la password del database né la chiave dei token: non gli servono.
+  redirect-service:
+    image: linkpulse/redirect-service
+    build: &redirect-build
+      context: services
+      dockerfile: redirect/Dockerfile
+    environment: &redirect-env
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://linkpulse:${RABBITMQ_PASSWORD:?manca nel file .env}@rabbitmq:5672/%2F
+      LINKS_SERVICE_URL: http://links-service:8000
+    ports:
+      - "127.0.0.1:8003:8000"
+    depends_on: [links-service, redis, rabbitmq]
+
+  redirect-test:
+    profiles: ["test"]
+    image: linkpulse/redirect-service:test
+    build:
+      <<: *redirect-build
+      target: test
+    environment: *redirect-env
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   postgres-data:
+  rabbitmq-data:

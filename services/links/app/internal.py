@@ -6,9 +6,9 @@ soltanto dall'interno del cluster.
 
 from flask import Blueprint, jsonify
 from linkpulse_common.errors import ApiError
+from linkpulse_common.slugs import SLUG_RE
 
 from . import links
-from .validation import SLUG_RE
 
 bp = Blueprint("internal", __name__, url_prefix="/internal/links")
 

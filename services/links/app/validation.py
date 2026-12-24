@@ -8,8 +8,8 @@ from urllib.parse import urlsplit
 
 from flask import current_app
 from linkpulse_common.errors import ApiError
+from linkpulse_common.slugs import SLUG_RE
 
-SLUG_RE = re.compile(r"[A-Za-z0-9_-]{3,50}")
 SLUG_ALPHABET = string.ascii_letters + string.digits
 SLUG_LENGTH = 7
 MAX_URL = 2048

@@ -8,6 +8,7 @@ from psycopg import errors, sql
 
 TEST_DB = "linkpulse_test"
 TEST_REDIS_DB = 15
+TEST_QUEUE = "clicks_test"
 
 
 def use_test_database():
@@ -30,3 +31,8 @@ def use_test_database():
 def use_test_cache():
     """Usa un database logico di Redis riservato ai test."""
     os.environ["REDIS_URL"] = urlsplit(os.environ["REDIS_URL"])._replace(path=f"/{TEST_REDIS_DB}").geturl()
+
+
+def use_test_queue():
+    """Usa exchange e code riservati ai test."""
+    os.environ["CLICKS_NAME"] = TEST_QUEUE

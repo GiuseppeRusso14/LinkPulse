@@ -17,6 +17,8 @@ dependencies = [
 [project.optional-dependencies]
 # Solo per i servizi che usano Redis.
 cache = ["redis==8.2.1"]
+# Solo per i servizi che usano RabbitMQ.
+queue = ["pika==1.5.2"]
 
 [tool.setuptools]
 packages = ["linkpulse_common"]

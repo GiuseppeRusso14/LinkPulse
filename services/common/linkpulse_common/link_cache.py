@@ -15,8 +15,11 @@ from redis.retry import Retry
 
 from . import config
 
-# Per quanto tempo si ricorda che un link è stato eliminato.
+# Per quanto tempo si ricorda che un link è stato eliminato o non esiste.
 DELETED_TTL = 60
+
+# Valore restituito da get() quando la cache non sa nulla del link.
+MISS = object()
 
 
 def connect(url):
@@ -55,8 +58,29 @@ def mark_deleted(slug):
     _set(slug, None, DELETED_TTL)
 
 
-def _set(slug, value, ttl):
+def get(slug):
+    """Restituisce i dati del link, None se il link non esiste, oppure MISS."""
     try:
-        current_app.extensions["redis"].set(key(slug), json.dumps(value), ex=ttl)
+        value = current_app.extensions["redis"].get(key(slug))
+    except redis.RedisError as error:
+        current_app.logger.warning("Cache non leggibile per %s: %s", slug, error)
+        return MISS
+    return MISS if value is None else json.loads(value)
+
+
+def store_if_absent(slug, link):
+    """Salva ciò che ha risposto links-service (None se il link non esiste).
+
+    Se nel frattempo links-service ha scritto un valore più recente, resta quello.
+    """
+    ttl = DELETED_TTL if link is None else current_app.config["CACHE_TTL_SECONDS"]
+    _set(slug, link, ttl, only_if_absent=True)
+
+
+def _set(slug, value, ttl, only_if_absent=False):
+    try:
+        current_app.extensions["redis"].set(
+            key(slug), json.dumps(value), ex=ttl, nx=only_if_absent
+        )
     except redis.RedisError as error:
         current_app.logger.warning("Cache non aggiornata per %s: %s", slug, error)
