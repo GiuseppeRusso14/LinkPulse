@@ -67,7 +67,7 @@ def fake_links():
 @pytest.fixture(scope="session")
 def app(fake_links):
     use_test_cache()
-    use_test_queue()
+    use_test_queue("redirect")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv("LINKS_SERVICE_URL", fake_links.url)
         from app import create_app

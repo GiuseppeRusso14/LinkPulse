@@ -153,6 +153,57 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  analytics-init:
+    image: linkpulse/analytics-service
+    build: &analytics-build
+      context: services
+      dockerfile: analytics/Dockerfile
+    command: ["flask", "--app", "wsgi", "init-db"]
+    environment: *auth-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # API delle statistiche.
+  analytics-service:
+    image: linkpulse/analytics-service
+    build: *analytics-build
+    environment: *auth-env
+    ports:
+      - "127.0.0.1:8004:8000"
+    depends_on:
+      analytics-init:
+        condition: service_completed_successfully
+
+  # Stessa immagine, ma legge i click dalla coda.
+  analytics-worker:
+    image: linkpulse/analytics-service
+    build: *analytics-build
+    command: ["python", "-m", "app.worker"]
+    environment:
+      <<: *db-env
+      RABBITMQ_URL: &rabbitmq-url amqp://linkpulse:${RABBITMQ_PASSWORD:?manca nel file .env}@rabbitmq:5672/%2F
+    depends_on:
+      analytics-init:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_started
+
+  analytics-test:
+    profiles: ["test"]
+    image: linkpulse/analytics-service:test
+    build:
+      <<: *analytics-build
+      target: test
+    environment:
+      <<: *auth-env
+      RABBITMQ_URL: *rabbitmq-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   postgres-data:
   rabbitmq-data:
