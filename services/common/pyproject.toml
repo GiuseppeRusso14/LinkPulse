@@ -14,5 +14,9 @@ dependencies = [
     "PyJWT==2.15.1",
 ]
 
+[project.optional-dependencies]
+# Solo per i servizi che usano Redis.
+cache = ["redis==8.2.1"]
+
 [tool.setuptools]
 packages = ["linkpulse_common"]

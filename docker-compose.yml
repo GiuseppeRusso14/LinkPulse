@@ -58,5 +58,54 @@ services:
       postgres:
         condition: service_healthy
 
+  # Solo cache: niente salvataggio su disco e memoria limitata.
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  links-init:
+    image: linkpulse/links-service
+    build: &links-build
+      context: services
+      dockerfile: links/Dockerfile
+    command: ["flask", "--app", "wsgi", "init-db"]
+    environment: &links-env
+      <<: *auth-env
+      REDIS_URL: redis://redis:6379/0
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  links-service:
+    image: linkpulse/links-service
+    build: *links-build
+    environment: *links-env
+    ports:
+      - "127.0.0.1:8002:8000"
+    depends_on:
+      links-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  links-test:
+    profiles: ["test"]
+    image: linkpulse/links-service:test
+    build:
+      <<: *links-build
+      target: test
+    environment: *links-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
 volumes:
   postgres-data:
