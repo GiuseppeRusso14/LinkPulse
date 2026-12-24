@@ -289,16 +289,28 @@ Gli eventi arrivano in una coda durevole, che sopravvive al riavvio del broker. 
 
 Il servizio non accede al database e non riceve né la sua password né la chiave dei token, che non gli servono.
 
+\subsection{analytics-service}
+
+analytics-service è composto da due processi, avviati dalla stessa immagine: un worker, che legge gli eventi di click dalla coda e li salva in PostgreSQL, e un'API, che calcola le statistiche per l'interfaccia web. Tenendoli separati si possono aumentare le repliche del worker quando la coda cresce, senza toccare l'API.
+
+Il worker conferma un messaggio a RabbitMQ solo dopo averlo salvato. Se si interrompe prima, il messaggio viene consegnato di nuovo. Lo stesso evento può quindi arrivare più di una volta: per non contarlo due volte si usa il suo identificativo come chiave primaria della tabella. Se il database non è raggiungibile il worker aspetta e riprova; i messaggi non validi vengono invece spostati nella coda a loro riservata, così da non bloccare gli altri.
+
+Per ogni click si conservano la data, il tipo di dispositivo, il browser e il sito di provenienza. Dispositivo e browser sono ricavati dall'intestazione inviata dal browser; della pagina di provenienza si salva solo il nome del sito, perché l'indirizzo completo potrebbe contenere dati personali. Gli accessi di programmi automatici, come le anteprime dei link nelle app di messaggistica, sono riconosciuti e indicati a parte.
+
+L'API restituisce, per un link e un periodo scelto, i click giorno per giorno e la loro suddivisione per dispositivo, browser e sito di provenienza. Ogni utente vede soltanto i dati dei propri link.
+
 \subsection{Container e ambiente di sviluppo}
 
-L'immagine di ogni servizio parte da \code{python:3.13-slim}, esegue l'applicazione con il server gunicorn e usa un utente senza privilegi di amministratore. Per lo sviluppo i container vengono avviati con Docker Compose, che al momento comprende PostgreSQL, Redis, RabbitMQ, auth-service, links-service e redirect-service.
+L'immagine di ogni servizio parte da \code{python:3.13-slim}, esegue l'applicazione con il server gunicorn e usa un utente senza privilegi di amministratore. Per lo sviluppo i container vengono avviati con Docker Compose, che al momento comprende PostgreSQL, Redis, RabbitMQ e i quattro microservizi.
 
 \subsection{Test}
 
-I test automatici sono scritti con pytest ed eseguiti in un container, usando PostgreSQL, Redis e RabbitMQ reali, con database e code separati da quelli di sviluppo. Per auth-service verificano la registrazione, il login, il rifiuto di dati non validi e di token scaduti o alterati, i controlli di stato e la configurazione. Per links-service verificano le operazioni sui link, la separazione tra gli utenti, i dati non validi e il contenuto della cache dopo ogni modifica. Per redirect-service verificano l'uso della cache, i link scaduti o eliminati, il contenuto degli eventi e il funzionamento quando gli altri componenti sono fermi.
+I test automatici sono scritti con pytest ed eseguiti in un container, usando PostgreSQL, Redis e RabbitMQ reali, con database e code separati da quelli di sviluppo. Per auth-service verificano la registrazione, il login, il rifiuto di dati non validi e di token scaduti o alterati, i controlli di stato e la configurazione. Per links-service verificano le operazioni sui link, la separazione tra gli utenti, i dati non validi e il contenuto della cache dopo ogni modifica. Per redirect-service verificano l'uso della cache, i link scaduti o eliminati, il contenuto degli eventi e il funzionamento quando gli altri componenti sono fermi. Per analytics-service verificano il calcolo delle statistiche, i messaggi ripetuti o non validi e il comportamento del worker in caso di errori.
 
 Oltre ai test automatici sono state fatte alcune prove con i servizi in esecuzione. Fermando PostgreSQL auth-service è rimasto in esecuzione, si è dichiarato non pronto e ha risposto con un errore temporaneo (503); al riavvio del database ha ripreso a funzionare senza interventi. Fermando Redis, invece, links-service ha continuato a rispondere normalmente.
 
 Per redirect-service è stata eseguita una piccola prova di carico sul computer di sviluppo, con 3.000 richieste a un link in cache e 20 richieste contemporanee: il servizio ha risposto a circa 2.200 richieste al secondo, nel 99\% dei casi entro 18 ms, e tutti i click sono arrivati nella coda. I redirect hanno continuato a funzionare anche con RabbitMQ fermo, e i click di quel periodo sono stati consegnati al suo riavvio. Nessun click è andato perso nemmeno arrestando il servizio subito dopo una serie di richieste.
+
+Infine è stata provata l'intera catena, dal click alle statistiche. Il worker è stato interrotto in modo forzato mentre elaborava 3.000 click e poi riavviato; in un'altra prova è stato fermato il database durante l'arrivo di 300 click. In entrambi i casi, dopo il ripristino, il numero di click salvati era esattamente quello atteso.
 
 \end{document}
