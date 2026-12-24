@@ -70,6 +70,17 @@ def test_body_must_be_a_json_object(client, body):
     assert response.status_code == 400
 
 
+def test_malformed_unicode_is_rejected(client):
+    body = b'{"email": "mario@example.com", "password": "\\ud800aaaaaaaa"}'
+    for path in ("login", "register"):
+        response = client.post(f"/api/auth/{path}", data=body, content_type="application/json")
+        assert response.status_code == 400
+
+
+def test_too_large_body_is_rejected(client):
+    assert login(client, password="x" * 70_000).status_code == 413
+
+
 def test_login_errors_do_not_reveal_registered_emails(client):
     register(client)
     wrong_password = login(client, password="password-sbagliata")
