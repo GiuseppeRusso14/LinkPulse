@@ -1,0 +1,141 @@
+:root {
+  --ink: #1e293b;
+  --muted: #5b6b82;
+  --line: #e2e8f0;
+  --control: #8494aa;
+  --blue: #3b4fd8;
+  --blue-dark: #2f3fb0;
+  --red: #b91c1c;
+  color-scheme: light;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background: #fff;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+
+h1 { font-size: 1.6rem; line-height: 1.25; margin: 0.5rem 0 1rem; overflow-wrap: anywhere; }
+h2 { font-size: 1.15rem; margin: 0 0 0.75rem; }
+h3 { font-size: 0.95rem; margin: 0 0 0.5rem; }
+a { color: var(--blue); }
+section { margin-top: 2.5rem; min-width: 0; }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.875rem; }
+.error, .expired { color: var(--red); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+/* Barra in alto */
+.topbar {
+  display: flex; align-items: center; gap: 1rem;
+  max-width: 60rem; margin: 0 auto; padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  color: var(--ink); font-weight: 600; font-size: 1.1rem; text-decoration: none;
+}
+.account {
+  margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); font-size: 0.875rem;
+}
+
+/* Moduli e pulsanti */
+label { display: block; font-size: 0.9rem; font-weight: 500; min-width: 0; }
+input {
+  display: block; width: 100%; min-width: 0; height: 2.75rem; margin-top: 0.25rem; padding: 0 0.7rem;
+  font: inherit; font-size: 1rem; font-weight: 400; color: inherit; background: #fff;
+  border: 1px solid var(--control); border-radius: 6px;
+}
+form { display: grid; gap: 1rem; }
+form p { margin: 0; }
+
+button {
+  min-height: 2.75rem; padding: 0 1.1rem; font: inherit; font-weight: 500; cursor: pointer;
+  color: #fff; background: var(--blue); border: 1px solid var(--blue); border-radius: 6px;
+}
+button:hover { background: var(--blue-dark); }
+button:disabled { opacity: 0.5; cursor: default; }
+button.quiet, button.danger, .periods button { background: #fff; }
+button.quiet { min-height: 2.25rem; padding: 0 0.8rem; font-size: 0.9rem; color: var(--ink); border-color: #cbd5e1; }
+button.quiet:hover:enabled, .periods button:hover { background: #f1f5f9; }
+button.danger { color: var(--red); border-color: var(--red); }
+button.danger:hover:enabled { background: #fef2f2; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+
+.auth { max-width: 24rem; padding-top: 12vh; }
+.auth .brand { font-size: 1.3rem; margin: 0; }
+.auth h1 { margin-top: 1.5rem; }
+
+.new-link {
+  grid-template-columns: 1fr 1fr auto; align-items: end;
+  padding-bottom: 1.75rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--line);
+}
+.new-link h2 { grid-column: 1 / -1; margin: 0; }
+.wide { grid-column: 1 / -1; }
+
+/* Tabelle */
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.7rem 0.5rem; text-align: left; border-bottom: 1px solid var(--line); }
+th { font-size: 0.85rem; font-weight: 500; color: var(--muted); }
+th:first-child, td:first-child { padding-left: 0; }
+.number { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.links { table-layout: fixed; }
+.links th:nth-child(2) { width: 5.5rem; }
+.links th:nth-child(3) { width: 7.5rem; }
+.links td.actions { text-align: right; padding-right: 0; }
+.links td > .short, .links td > .target { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.short { font-weight: 500; }
+.target { color: var(--muted); font-size: 0.9rem; }
+.pages { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.25rem; }
+
+/* Pagina di un link */
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.heading h1 { margin: 0; }
+.destination { margin: 0.5rem 0 0; overflow-wrap: anywhere; }
+.destination + p { margin-top: 0.25rem; }
+.columns { display: grid; grid-template-columns: 1fr 14rem; gap: 0 3rem; }
+.qr { display: block; margin-left: -12px; image-rendering: pixelated; }
+
+.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.section-head h2 { margin: 0; }
+.periods { display: flex; }
+.periods button {
+  min-height: 2.25rem; padding: 0 0.8rem; font-size: 0.9rem; color: var(--ink);
+  border-color: #cbd5e1; border-radius: 0; margin-left: -1px;
+}
+.periods button:first-child { border-radius: 6px 0 0 6px; }
+.periods button:last-child { border-radius: 0 6px 6px 0; }
+.periods button[aria-pressed="true"] { position: relative; color: var(--blue); border-color: var(--blue); font-weight: 600; }
+
+.figure { margin: 1rem 0 0; }
+.figure strong { font-size: 2.5rem; font-weight: 600; line-height: 1.1; margin-right: 0.35rem; }
+.figure + p { margin-top: 0; }
+.stale { opacity: 0.5; }
+.chart { margin: 1rem 0; }
+.tooltip {
+  display: grid; padding: 0.5rem 0.75rem; font-size: 0.875rem;
+  background: #fff; border: 1px solid #cbd5e1; border-radius: 6px;
+}
+.tooltip span { color: var(--muted); }
+summary { cursor: pointer; font-size: 0.9rem; color: var(--blue); }
+details td, details th { padding-block: 0.35rem; }
+
+.breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 2rem; margin-top: 2rem; }
+.breakdown ul { list-style: none; margin: 0; padding: 0; }
+.breakdown li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; padding: 0.35rem 0; font-size: 0.9rem; }
+.breakdown .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.breakdown .bar { grid-column: 1 / -1; height: 6px; background: var(--blue); border-radius: 0 3px 3px 0; }
+
+dialog { max-width: 26rem; padding: 1.5rem; color: inherit; border: 1px solid #cbd5e1; border-radius: 8px; }
+dialog::backdrop { background: rgb(15 23 42 / 0.4); }
+
+@media (max-width: 40rem) {
+  .new-link, .columns { grid-template-columns: minmax(0, 1fr); }
+  .links th:nth-child(2) { width: 3.5rem; }
+  .links th:nth-child(3) { width: 5.5rem; }
+}

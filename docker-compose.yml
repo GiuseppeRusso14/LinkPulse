@@ -204,6 +204,33 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  frontend:
+    image: linkpulse/frontend
+    build: &frontend-build
+      context: services/frontend
+
+  # Ingresso unico: http://localhost:8080
+  gateway:
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    volumes:
+      - ./dev/gateway.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - frontend
+      - auth-service
+      - links-service
+      - redirect-service
+      - analytics-service
+      - analytics-worker
+
+  frontend-test:
+    profiles: ["test"]
+    image: linkpulse/frontend:test
+    build:
+      <<: *frontend-build
+      target: test
+
 volumes:
   postgres-data:
   rabbitmq-data:
