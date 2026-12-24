@@ -1,0 +1,62 @@
+# Ambiente di sviluppo. Le password si leggono dal file .env (vedi .env.example).
+name: linkpulse
+
+x-db-env: &db-env
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_NAME: linkpulse
+  DB_USER: linkpulse
+  DB_PASSWORD: ${POSTGRES_PASSWORD:?manca nel file .env}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: linkpulse
+      POSTGRES_USER: linkpulse
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?manca nel file .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U linkpulse -d linkpulse"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Crea le tabelle e termina; in Kubernetes lo stesso compito spetta a un init container.
+  auth-init:
+    image: linkpulse/auth-service
+    build: &auth-build
+      context: services
+      dockerfile: auth/Dockerfile
+    command: ["flask", "--app", "wsgi", "init-db"]
+    environment: &auth-env
+      <<: *db-env
+      JWT_SECRET: ${JWT_SECRET:?manca nel file .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth-service:
+    image: linkpulse/auth-service
+    build: *auth-build
+    environment: *auth-env
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      auth-init:
+        condition: service_completed_successfully
+
+  auth-test:
+    profiles: ["test"]
+    image: linkpulse/auth-service:test
+    build:
+      <<: *auth-build
+      target: test
+    environment: *auth-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
