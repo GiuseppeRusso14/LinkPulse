@@ -2,6 +2,7 @@ import { Link, useParams } from "react-router";
 
 import { CopyButton } from "../components/CopyButton.jsx";
 import { ExpiryText } from "../components/ExpiryText.jsx";
+import { ExternalLink } from "../components/ExternalLink.jsx";
 import { LinkSettings } from "../components/LinkSettings.jsx";
 import { LinkStats } from "../components/LinkStats.jsx";
 import { QrCode } from "../components/QrCode.jsx";
@@ -34,12 +35,12 @@ function LinkDetails({ id }) {
           <title>{`${link.slug} - LinkPulse`}</title>
           <div className="heading">
             <h1>
-              <a href={link.short_url}>{withoutScheme(link.short_url)}</a>
+              <ExternalLink href={link.short_url}>{withoutScheme(link.short_url)}</ExternalLink>
             </h1>
             <CopyButton text={link.short_url} />
           </div>
           <p className="destination">
-            Porta a <a href={link.url}>{link.url}</a>
+            Porta a <ExternalLink href={link.url}>{link.url}</ExternalLink>
           </p>
           <p className="muted small">
             Creato il {formatDateTime(link.created_at)} · <ExpiryText expiresAt={link.expires_at} />

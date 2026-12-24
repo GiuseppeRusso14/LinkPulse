@@ -44,6 +44,16 @@ test("statistiche del link e cambio di periodo", async () => {
   expect(requests.at(-1).path).toBe("/api/analytics/links/1?days=7");
 });
 
+test("il link breve e la destinazione si aprono in una nuova scheda", async () => {
+  mockApi(routes());
+  renderApp("/link/1");
+  const names = [/localhost:8080\/r\/tesi/, /www\.unict\.it/];
+  for (const name of names) {
+    expect((await screen.findByRole("link", { name })).target).toBe("_blank");
+  }
+  expect(screen.getByRole("link", { name: "← Tutti i link" }).target).toBe("");
+});
+
 test("si inviano solo i campi modificati", async () => {
   const expired = link({ expires_at: "2020-01-01T00:00:00+00:00" });
   const requests = mockApi(

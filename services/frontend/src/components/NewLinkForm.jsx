@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useAuth } from "../auth.jsx";
 import { fromInputValue, withScheme } from "../format.js";
 import { CopyButton } from "./CopyButton.jsx";
+import { ExternalLink } from "./ExternalLink.jsx";
 
 export function NewLinkForm({ onCreated }) {
   const { request } = useAuth();
@@ -67,7 +68,7 @@ export function NewLinkForm({ onCreated }) {
       )}
       {created && (
         <p role="status" className="wide">
-          Link creato: <a href={created.short_url}>{created.short_url}</a>{" "}
+          Link creato: <ExternalLink href={created.short_url}>{created.short_url}</ExternalLink>{" "}
           <CopyButton text={created.short_url} />
         </p>
       )}
