@@ -248,4 +248,32 @@ L'infrastruttura è descritta come codice. Terraform crea le risorse: in locale 
 
 Per l'integrazione e il rilascio continui si usano due strumenti diversi nei due ambienti. In locale la pipeline è eseguita da Jenkins, installato nel cluster: poiché il cluster non è raggiungibile da internet, Jenkins controlla periodicamente il repository e, a ogni modifica, esegue i test, costruisce le immagini e aggiorna il cluster. Su AWS lo stesso compito è svolto da GitHub Actions. Il confronto tra una pipeline gestita in proprio e un servizio gestito riprende quello fatto per i dati, dove i componenti eseguiti nel cluster locale sono sostituiti dai servizi gestiti di AWS.
 
+\section{Realizzazione dei servizi}
+
+\subsection{Organizzazione del codice}
+
+Ogni microservizio si trova in una propria cartella, con il codice, i test e il Dockerfile. Le parti uguali per tutti (lettura della configurazione, connessione al database, verifica dei token, formato degli errori e controlli di stato) sono raccolte in un piccolo modulo Python comune, installato nell'immagine di ogni servizio. Si evita così di ripetere lo stesso codice, mantenendo comunque un'immagine separata per ciascun servizio.
+
+La configurazione viene letta dalle variabili d'ambiente. Se manca un valore obbligatorio, come la password del database, il servizio non parte e segnala quale variabile è assente.
+
+Ogni servizio espone due controlli di stato, pensati per Kubernetes. Il primo (liveness) indica soltanto che il processo risponde; il secondo (readiness) verifica anche che le dipendenze, come il database, siano raggiungibili. Sono separati perché, se il database si ferma, i servizi devono smettere di ricevere richieste, ma riavviarli non risolverebbe il problema.
+
+\subsection{auth-service}
+
+auth-service gestisce la registrazione e il login. Le password non vengono salvate in chiaro: nel database si conserva solo l'hash, calcolato con scrypt e un valore casuale diverso per ogni utente. In caso di login fallito il messaggio è lo stesso sia se l'email non esiste sia se la password è sbagliata, per non rivelare quali indirizzi sono registrati.
+
+Dopo la registrazione o il login il servizio rilascia un token JWT, valido 60 minuti e firmato con una chiave condivisa tra i servizi (algoritmo HS256). È la soluzione più semplice da gestire; il suo limite è che ogni servizio in possesso della chiave potrebbe anche creare token, cosa che si eviterebbe con una coppia di chiavi pubblica e privata.
+
+L'accesso a PostgreSQL avviene con query SQL scritte esplicitamente e un pool di connessioni. Lo schema e le tabelle sono creati da un comando separato, eseguito prima dell'avvio del servizio; un lock sul database evita conflitti quando più repliche partono insieme.
+
+\subsection{Container e ambiente di sviluppo}
+
+L'immagine del servizio parte da \code{python:3.13-slim}, esegue l'applicazione con il server gunicorn e usa un utente senza privilegi di amministratore. Per lo sviluppo i container vengono avviati con Docker Compose, che al momento comprende PostgreSQL e auth-service.
+
+\subsection{Test}
+
+I test automatici sono scritti con pytest ed eseguiti in un container, usando un vero database PostgreSQL separato da quello di sviluppo. Per auth-service verificano la registrazione, il login, il rifiuto di dati non validi e di token scaduti o alterati, i controlli di stato e la configurazione.
+
+È stato inoltre provato il comportamento in caso di guasto, fermando PostgreSQL mentre il servizio era attivo: auth-service è rimasto in esecuzione, si è dichiarato non pronto e ha risposto con un errore temporaneo (503); al riavvio del database ha ripreso a funzionare senza interventi.
+
 \end{document}
