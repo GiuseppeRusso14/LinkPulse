@@ -100,12 +100,40 @@ In locale la pipeline gira su **Jenkins**, installato nel cluster: controlla per
 - **Monitoraggio e notifiche** con CloudWatch e SNS
 - **CI/CD** con Jenkins in locale e GitHub Actions su AWS
 
+## Avvio in locale
+
+Serve solo [Docker](https://docs.docker.com/get-started/get-docker/) con Docker Compose.
+
+```bash
+cp .env.example .env        # poi sostituire i valori di esempio
+docker compose up -d --build
+```
+
+L'applicazione risponde su <http://localhost:8080>. L'interfaccia di RabbitMQ è su <http://localhost:15672> (utente `linkpulse`).
+
+I test di ogni componente si eseguono in un container:
+
+```bash
+docker compose --profile test run --rm --build auth-test
+# allo stesso modo: links-test, redirect-test, analytics-test, frontend-test
+```
+
+`docker compose down` ferma tutto; con l'opzione `-v` elimina anche i dati.
+
+## Organizzazione del repository
+
+| Cartella | Contenuto |
+|---|---|
+| `services/` | I quattro microservizi, il modulo Python comune e il frontend |
+| `dev/` | Configurazione dell'ingresso usato in sviluppo |
+| `docs/` | Presentazione e relazione |
+
 ## Stato del progetto
 
 | Attività | Stato |
 |---|---|
 | Progettazione e presentazione del progetto | ✅ Completata |
-| Microservizi e frontend | 🔄 In corso |
+| Microservizi e frontend | ✅ Completata |
 | Deployment su Kubernetes locale | ⏳ Da fare |
 | Pipeline CI/CD locale con Jenkins | ⏳ Da fare |
 | Deployment su AWS | ⏳ Da fare |
@@ -116,6 +144,7 @@ Il repository viene aggiornato man mano che il lavoro procede.
 ## Documentazione
 
 - 📄 [Presentazione del progetto (PDF)](docs/presentazione/LinkPulse-Presentazione.pdf)
+- 📄 [Relazione, aggiornata a ogni fase (PDF)](docs/relazione/relazione.pdf)
 
 ## Autore
 

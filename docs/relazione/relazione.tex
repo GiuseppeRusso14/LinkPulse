@@ -10,6 +10,7 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{tikz}
+\usepackage{graphicx}
 \usetikzlibrary{arrows.meta,positioning}
 \usepackage[hidelinks]{hyperref}
 
@@ -299,13 +300,30 @@ Per ogni click si conservano la data, il tipo di dispositivo, il browser e il si
 
 L'API restituisce, per un link e un periodo scelto, i click giorno per giorno e la loro suddivisione per dispositivo, browser e sito di provenienza. Ogni utente vede soltanto i dati dei propri link.
 
+\subsection{Frontend}
+
+L'interfaccia web è realizzata con React e Vite. Permette di registrarsi e accedere, creare un link, consultare l'elenco dei propri link con il numero di click e aprire la pagina di ciascuno, che contiene le statistiche (figura~\ref{fig:statistiche}), la modifica, l'eliminazione e il codice QR. È utilizzabile anche da telefono.
+
+\begin{figure}[h]
+\centering
+\fbox{\includegraphics[width=0.78\textwidth]{img/statistiche.png}}
+\caption{Pagina delle statistiche di un link, con dati di prova generati automaticamente}
+\label{fig:statistiche}
+\end{figure}
+
+Le statistiche si aggiornano da sole ogni 10 secondi. Se analytics-service non è disponibile, l'elenco dei link resta consultabile e i link si possono comunque creare e modificare: mancano soltanto i numeri.
+
+Il token ricevuto al login viene conservato nel browser e inviato a ogni richiesta; quando scade, l'utente viene riportato alla pagina di accesso. Poiché uno script malevolo potrebbe leggerlo, il server invia una Content Security Policy che permette di eseguire solo gli script del sito.
+
+La build produce file statici, serviti da nginx in un container senza privilegi di amministratore.
+
 \subsection{Container e ambiente di sviluppo}
 
-L'immagine di ogni servizio parte da \code{python:3.13-slim}, esegue l'applicazione con il server gunicorn e usa un utente senza privilegi di amministratore. Per lo sviluppo i container vengono avviati con Docker Compose, che al momento comprende PostgreSQL, Redis, RabbitMQ e i quattro microservizi.
+L'immagine di ogni microservizio parte da \code{python:3.13-slim}, esegue l'applicazione con il server gunicorn e usa un utente senza privilegi di amministratore. Per lo sviluppo i container vengono avviati con Docker Compose, che comprende PostgreSQL, Redis, RabbitMQ, i quattro microservizi e il frontend. Un nginx fa da ingresso unico e smista le richieste in base al percorso, nel ruolo che nel cluster avrà l'Ingress. L'endpoint interno di links-service non è raggiungibile da questo ingresso.
 
 \subsection{Test}
 
-I test automatici sono scritti con pytest ed eseguiti in un container, usando PostgreSQL, Redis e RabbitMQ reali, con database e code separati da quelli di sviluppo. Per auth-service verificano la registrazione, il login, il rifiuto di dati non validi e di token scaduti o alterati, i controlli di stato e la configurazione. Per links-service verificano le operazioni sui link, la separazione tra gli utenti, i dati non validi e il contenuto della cache dopo ogni modifica. Per redirect-service verificano l'uso della cache, i link scaduti o eliminati, il contenuto degli eventi e il funzionamento quando gli altri componenti sono fermi. Per analytics-service verificano il calcolo delle statistiche, i messaggi ripetuti o non validi e il comportamento del worker in caso di errori.
+I test automatici sono scritti con pytest ed eseguiti in un container, usando PostgreSQL, Redis e RabbitMQ reali, con database e code separati da quelli di sviluppo. Per auth-service verificano la registrazione, il login, il rifiuto di dati non validi e di token scaduti o alterati, i controlli di stato e la configurazione. Per links-service verificano le operazioni sui link, la separazione tra gli utenti, i dati non validi e il contenuto della cache dopo ogni modifica. Per redirect-service verificano l'uso della cache, i link scaduti o eliminati, il contenuto degli eventi e il funzionamento quando gli altri componenti sono fermi. Per analytics-service verificano il calcolo delle statistiche, i messaggi ripetuti o non validi e il comportamento del worker in caso di errori. In totale sono 160 test. Il frontend ha 15 test propri, scritti con Vitest, che simulano le azioni dell'utente e le risposte dei servizi.
 
 Oltre ai test automatici sono state fatte alcune prove con i servizi in esecuzione. Fermando PostgreSQL auth-service è rimasto in esecuzione, si è dichiarato non pronto e ha risposto con un errore temporaneo (503); al riavvio del database ha ripreso a funzionare senza interventi. Fermando Redis, invece, links-service ha continuato a rispondere normalmente.
 
