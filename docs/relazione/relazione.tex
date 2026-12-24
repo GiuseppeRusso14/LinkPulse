@@ -277,14 +277,28 @@ A ogni creazione o modifica, dopo aver salvato i dati in PostgreSQL, il servizio
 
 Il servizio espone inoltre un punto di accesso interno, pensato per redirect-service, che dato il nome di un link ne restituisce l'indirizzo.
 
+\subsection{redirect-service}
+
+redirect-service riceve le aperture dei link brevi. Cerca l'indirizzo in Redis e, se non lo trova, lo chiede a links-service e lo salva in cache. Il salvataggio avviene solo se nel frattempo links-service non ha scritto un valore più recente, così una modifica non viene annullata da una lettura iniziata prima. Anche l'informazione che un link non esiste viene conservata per un minuto, in modo che le richieste con nomi inventati non raggiungano ogni volta il database.
+
+Se il link è valido il servizio risponde con un redirect 302; se non esiste, è scaduto o non può essere risolto mostra una breve pagina di errore.
+
+Per ogni apertura viene creato un evento con un identificativo univoco, il link, la data, il browser e la pagina di provenienza. L'indirizzo IP non viene raccolto, trattandosi di un dato personale non necessario. L'evento è inviato a RabbitMQ da un thread separato, quindi il redirect non attende il broker. Il thread considera inviato un evento solo dopo la conferma di RabbitMQ; se il broker non è raggiungibile conserva gli eventi in memoria e riprova. Rimane un limite: gli eventi ancora in memoria andrebbero persi se il processo si interrompesse in modo improvviso.
+
+Gli eventi arrivano in una coda durevole, che sopravvive al riavvio del broker. Una seconda coda è destinata ai messaggi non validi.
+
+Il servizio non accede al database e non riceve né la sua password né la chiave dei token, che non gli servono.
+
 \subsection{Container e ambiente di sviluppo}
 
-L'immagine di ogni servizio parte da \code{python:3.13-slim}, esegue l'applicazione con il server gunicorn e usa un utente senza privilegi di amministratore. Per lo sviluppo i container vengono avviati con Docker Compose, che al momento comprende PostgreSQL, Redis, auth-service e links-service.
+L'immagine di ogni servizio parte da \code{python:3.13-slim}, esegue l'applicazione con il server gunicorn e usa un utente senza privilegi di amministratore. Per lo sviluppo i container vengono avviati con Docker Compose, che al momento comprende PostgreSQL, Redis, RabbitMQ, auth-service, links-service e redirect-service.
 
 \subsection{Test}
 
-I test automatici sono scritti con pytest ed eseguiti in un container, usando PostgreSQL e Redis reali, con database separati da quelli di sviluppo. Per auth-service verificano la registrazione, il login, il rifiuto di dati non validi e di token scaduti o alterati, i controlli di stato e la configurazione. Per links-service verificano le operazioni sui link, la separazione tra gli utenti, i dati non validi e il contenuto della cache dopo ogni modifica.
+I test automatici sono scritti con pytest ed eseguiti in un container, usando PostgreSQL, Redis e RabbitMQ reali, con database e code separati da quelli di sviluppo. Per auth-service verificano la registrazione, il login, il rifiuto di dati non validi e di token scaduti o alterati, i controlli di stato e la configurazione. Per links-service verificano le operazioni sui link, la separazione tra gli utenti, i dati non validi e il contenuto della cache dopo ogni modifica. Per redirect-service verificano l'uso della cache, i link scaduti o eliminati, il contenuto degli eventi e il funzionamento quando gli altri componenti sono fermi.
 
-È stato inoltre provato il comportamento in caso di guasto, fermando PostgreSQL mentre il servizio era attivo: auth-service è rimasto in esecuzione, si è dichiarato non pronto e ha risposto con un errore temporaneo (503); al riavvio del database ha ripreso a funzionare senza interventi. Fermando Redis, invece, links-service ha continuato a rispondere normalmente.
+Oltre ai test automatici sono state fatte alcune prove con i servizi in esecuzione. Fermando PostgreSQL auth-service è rimasto in esecuzione, si è dichiarato non pronto e ha risposto con un errore temporaneo (503); al riavvio del database ha ripreso a funzionare senza interventi. Fermando Redis, invece, links-service ha continuato a rispondere normalmente.
+
+Per redirect-service è stata eseguita una piccola prova di carico sul computer di sviluppo, con 3.000 richieste a un link in cache e 20 richieste contemporanee: il servizio ha risposto a circa 2.200 richieste al secondo, nel 99\% dei casi entro 18 ms, e tutti i click sono arrivati nella coda. I redirect hanno continuato a funzionare anche con RabbitMQ fermo, e i click di quel periodo sono stati consegnati al suo riavvio. Nessun click è andato perso nemmeno arrestando il servizio subito dopo una serie di richieste.
 
 \end{document}
