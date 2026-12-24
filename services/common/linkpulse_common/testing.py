@@ -7,7 +7,8 @@ import psycopg
 from psycopg import errors, sql
 
 TEST_DB = "linkpulse_test"
-TEST_REDIS_DB = 15
+# Un database logico di Redis per servizio: i test di due servizi possono girare insieme.
+TEST_REDIS_DBS = {"links": 14, "redirect": 15}
 
 
 def use_test_database():
@@ -27,9 +28,10 @@ def use_test_database():
     os.environ["DB_NAME"] = TEST_DB
 
 
-def use_test_cache():
-    """Usa un database logico di Redis riservato ai test."""
-    os.environ["REDIS_URL"] = urlsplit(os.environ["REDIS_URL"])._replace(path=f"/{TEST_REDIS_DB}").geturl()
+def use_test_cache(service):
+    """Usa un database logico di Redis riservato ai test di un servizio."""
+    url = urlsplit(os.environ["REDIS_URL"])
+    os.environ["REDIS_URL"] = url._replace(path=f"/{TEST_REDIS_DBS[service]}").geturl()
 
 
 def use_test_queue(service):

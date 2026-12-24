@@ -6,7 +6,7 @@ from linkpulse_common.testing import use_test_cache, use_test_database
 @pytest.fixture(scope="session")
 def app():
     use_test_database()
-    use_test_cache()
+    use_test_cache("links")
     from app import create_app
 
     app = create_app()
