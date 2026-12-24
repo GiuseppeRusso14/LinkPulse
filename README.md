@@ -118,6 +118,14 @@ docker compose --profile test run --rm --build auth-test
 # allo stesso modo: links-test, redirect-test, analytics-test, frontend-test
 ```
 
+Per riempire un account demo con link di esempio e **click simulati** degli ultimi 60 giorni, impostare `DEMO_EMAIL` e `DEMO_PASSWORD` nel file `.env` ed eseguire:
+
+```bash
+docker compose --profile demo run --rm demo-data
+```
+
+Aggiungendo `--rigenera` i dati vengono ricreati a partire dalla data corrente.
+
 `docker compose down` ferma tutto; con l'opzione `-v` elimina anche i dati.
 
 ## Organizzazione del repository
@@ -125,7 +133,7 @@ docker compose --profile test run --rm --build auth-test
 | Cartella | Contenuto |
 |---|---|
 | `services/` | I quattro microservizi, il modulo Python comune e il frontend |
-| `dev/` | Configurazione dell'ingresso usato in sviluppo |
+| `dev/` | Ingresso usato in sviluppo e script per i dati di esempio |
 | `docs/` | Presentazione e relazione |
 
 ## Stato del progetto
